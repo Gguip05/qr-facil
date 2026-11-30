@@ -1,0 +1,34 @@
+name: Rollback
+
+# PGC 6.4: volta a versão oficial para uma Release anterior sem reescrever a main.
+# A versão oficial é a Release marcada como Latest; o rollback "reimplanta" a tag
+# informada em production (simulado) e move o selo Latest para ela.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag da Release a colocar em produção (ex.: v1.0.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  rollback:
+    name: Rollback production
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Conferir se a Release existe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --json tagName,targetCommitish
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - name: Reimplantar a tag em production (simulado)
+        run: echo "Implantação simulada de ${{ inputs.tag }} (commit $(git rev-parse HEAD)) em production."
+      - name: Marcar a Release como Latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --latest

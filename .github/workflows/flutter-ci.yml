@@ -37,3 +37,42 @@ jobs:
     environment: production
     steps:
       - run: echo "Implantação simulada no environment production, aprovada pelo revisor obrigatório."
+
+  # Baseline contínua (PGC 3.3 e 9): depois da aprovação de production, cada
+  # merge com feat ou fix na main vira uma tag vX.Y.Z e uma Release do GitHub.
+  # feat → incrementa MINOR; fix → incrementa PATCH; demais tipos não geram Release.
+  release:
+    name: Release (baseline)
+    needs: deploy-production
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Calcular próxima versão
+        id: versao
+        run: |
+          titulo=$(git log -1 --format=%s "$GITHUB_SHA")
+          ultima=$(git tag --list 'v*' --sort=-v:refname | head -1)
+          ultima=${ultima:-v0.0.0}
+          IFS=. read -r maior menor patch <<< "${ultima#v}"
+          case "$titulo" in
+            feat*) proxima="v${maior}.$((menor + 1)).0" ;;
+            fix*)  proxima="v${maior}.${menor}.$((patch + 1))" ;;
+            *)     echo "Commit '$titulo' não é feat nem fix: sem Release."; exit 0 ;;
+          esac
+          echo "Última: $ultima → próxima: $proxima"
+          echo "tag=$proxima" >> "$GITHUB_OUTPUT"
+      - name: Criar tag e Release
+        if: steps.versao.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.versao.outputs.tag }}" \
+            --target "$GITHUB_SHA" \
+            --title "${{ steps.versao.outputs.tag }}" \
+            --generate-notes \
+            --latest
