@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import 'validacao.dart';
+
 void main() {
   runApp(const MyApp());
 }
@@ -38,7 +40,8 @@ class _GeradorQrPageState extends State<GeradorQrPage> {
 
   @override
   Widget build(BuildContext context) {
-    final possuiConteudo = _texto.trim().isNotEmpty;
+    final erro = validarConteudo(_texto);
+    final possuiConteudo = _texto.trim().isNotEmpty && erro == null;
 
     return Scaffold(
       appBar: AppBar(title: const Text('QR Fácil'), centerTitle: true),
@@ -84,6 +87,7 @@ class _GeradorQrPageState extends State<GeradorQrPage> {
                           labelText: 'Texto ou link',
                           hintText: 'Ex.: https://flutter.dev',
                           border: const OutlineInputBorder(),
+                          errorText: erro,
                           suffixText: '${_texto.length}/120',
                         ),
                       ),
